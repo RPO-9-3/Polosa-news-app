@@ -1,0 +1,416 @@
+﻿{
+  "labelColors": {
+    "api": "2A3BEF",
+    "engine": "0B6B4C",
+    "web": "FF5B22",
+    "mobile": "F4A6CB",
+    "infra": "14161B",
+    "qa": "6E6E6E",
+    "docs": "0E7C86",
+    "bug": "D73A4A",
+    "feature": "5319E7",
+    "priority:high": "B60205",
+    "priority:medium": "FBCA04",
+    "priority:low": "0E8A16"
+  },
+  "milestones": [
+    "M1 — Backend",
+    "M2 — Engine",
+    "M3 — Website",
+    "M4 — Mobile",
+    "M5 — Infra & QA",
+    "M6 — Docs"
+  ],
+  "tasks": [
+    {
+      "title": "repo: инициализация структуры проекта",
+      "labels": [
+        "infra",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "Создать монорепозиторий с каталогами `api/`, `engine/`, `web/`, `mobile/`, `scripts/`, `docs/`, `release/`. Добавить `.gitattributes` (LF для файлов внутри контейнеров), корневой `.gitignore`, `PROGRESS.md`.\n\n**Критерии приёмки:**\n- [ ] Структура каталогов создана\n- [ ] `.gitattributes` и `.gitignore` на месте\n- [ ] Первый коммит запушен"
+    },
+    {
+      "title": "api: каркас сервиса, конфиг, health",
+      "labels": [
+        "api",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "Модуль `polosa/api`, конфиг из env (DB_PATH, ENGINE_URL, FEEDS_PATH, SEED_DIR, LISTEN), роутер на `net/http` (Go 1.22+ patтерны), `GET /healthz`.\n\n**Критерии приёмки:**\n- [ ] `go build ./...` проходит\n- [ ] `GET /healthz` → 200 `{\"status\":\"ok\"}`"
+    },
+    {
+      "title": "api: слой БД SQLite + схема/миграции",
+      "labels": [
+        "api",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "Подключение `modernc.org/sqlite` (без C-компилятора), таблицы: articles, users, sessions, likes, bookmarks, comments, feed_status. WAL, busy_timeout, индексы.\n\n**Критерии приёмки:**\n- [ ] Миграции создают все таблицы\n- [ ] UNIQUE по хэшу URL (дедуп статей)"
+    },
+    {
+      "title": "api: сбор RSS из 10 источников",
+      "labels": [
+        "api",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "`feeds.json` со списком источников (rule без правки кода). Параллельная загрузка при старте и каждые 10 мин, таймаут 15с на фид, падение одного не влияет на другие. Картинка из gofeed `item.Image`, для iXBT текст из `Content`; резюме — plain-text, обрезка ~500 символов по границе слова; 40 свежих на фид.\n\n**Критерии приёмки:**\n- [ ] Парсятся все 10 фидов (есть сэмплы в `api/testdata`)\n- [ ] Спорт-Экспресс обрезается до 40\n- [ ] Анадолу/Спорт-Экспресс без картинок не ломают парсер\n- [ ] unit-тест collector зелёный"
+    },
+    {
+      "title": "api: сохранение статей и статусы фидов",
+      "labels": [
+        "api",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "Дедуп по URL (хэш), запись `feed_status` (ok/error/item_count/duration/last_run).\n\n**Критерии приёмки:**\n- [ ] Повторный запуск не дублирует статьи\n- [ ] Статус каждого фида доступен в `/status`"
+    },
+    {
+      "title": "api: лента «раундами» + стабильный курсор",
+      "labels": [
+        "api",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "Без темы — раунды (`ROW_NUMBER() OVER (PARTITION BY topic ORDER BY published_at DESC, id DESC)`), внутри раунда по времени. С темой — новее первым. Пагинация по 30, курсор `v1:<unix>:<offset>` с якорем по `fetched_at`.\n\n**Критерии приёмки:**\n- [ ] В первых N раундах по одному из каждой темы\n- [ ] Новые статьи не сдвигают страницы, повторов нет (unit-тест)"
+    },
+    {
+      "title": "api: аутентификация (register/login/logout/me)",
+      "labels": [
+        "api",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "bcrypt (пароль ≥8), случайные токены, в БД только хэш, `Authorization: Bearer`, сессии с TTL. Ошибки: 422 (валидация), 409 (e-mail занят), 401.\n\n**Критерии приёмки:**\n- [ ] 201 при регистрации, 409 при дубле e-mail, 422 при плохой форме, 401 без сессии"
+    },
+    {
+      "title": "api: лайки, закладки, комментарии",
+      "labels": [
+        "api",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "PUT/DELETE like/bookmark, POST/GET comments; пересчёт счётчиков и пуш в движок.\n\n**Критерии приёмки:**\n- [ ] Лайк возвращает `{liked,likes}`, закладка `{bookmarked}`\n- [ ] Комментарии старые сначала; создание 201"
+    },
+    {
+      "title": "api: клиент движка C++ (обмен данными)",
+      "labels": [
+        "api",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "Push документов после сбора, Patch счётчиков, Search/Similar/Trending, Heat с таймаутом 500мс, health-мониторинг и full-resync каждые 15с, если в движке меньше статей, чем в БД.\n\n**Критерии приёмки:**\n- [ ] Движок пуст → Go переотправляет всё\n- [ ] heat=0 при недоступном движке"
+    },
+    {
+      "title": "api: поиск/похожие/тренды через движок",
+      "labels": [
+        "api",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "`GET /search`, `/articles/{id}/similar`, `/trending` — берут id+score из движка, грузят статьи из SQLite. При недоступном движке — 503 `engine_unavailable`.\n\n**Критерии приёмки:**\n- [ ] Поиск находит по морфологии (заражение→заражения)\n- [ ] 503 при движке вниз"
+    },
+    {
+      "title": "api: /status, демо-режим и seed",
+      "labels": [
+        "api",
+        "feature",
+        "priority:medium"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "`/status` с данными Go и C++. Если БД пуста и фиды недоступны — 30 демо-статей (6/тема, `demo:true`), баннер; при появлении реальных — удалить демо, очистить индекс, переотправить.\n\n**Критерии приёмки:**\n- [ ] Демо-режим показывает 30 демо-статей\n- [ ] Переход демо→реальные работает"
+    },
+    {
+      "title": "api: единый формат ошибок, CORS, логирование",
+      "labels": [
+        "api",
+        "priority:medium"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "`{\"error\":{\"code\",\"message\",\"fields\"}}`, CORS с localhost, лог «метод путь статус длительность».\n\n**Критерии приёмки:**\n- [ ] Все ошибки в едином формате, сообщения на русском без внутренних деталей\n- [ ] CORS для dev-серверов"
+    },
+    {
+      "title": "api: unit-тесты",
+      "labels": [
+        "api",
+        "qa",
+        "priority:medium"
+      ],
+      "milestone": "M1 — Backend",
+      "body": "collector на сэмплах, round order, стабильные страницы, поведение при движке вниз, коды 201/422/409/401/404.\n\n**Критерии приёмки:**\n- [ ] `go test ./...` зелёный"
+    },
+    {
+      "title": "engine: каркас HTTP-сервера (vendored cpp-httplib + nlohmann/json)",
+      "labels": [
+        "engine",
+        "priority:high"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "CMake, C++20, заголовки в `third_party/`, потокобезопасность через `std::shared_mutex`, логирование.\n\n**Критерии приёмки:**\n- [ ] Собирается в Docker, `/health` отвечает"
+    },
+    {
+      "title": "engine: русский токенизатор и стеммер",
+      "labels": [
+        "engine",
+        "priority:high"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "Декодирование UTF-8 в кодовые точки, lowercase Latin/Cyrillic, ё→е, стоп-слова, усечение окончаний (≥4 букв).\n\n**Критерии приёмки:**\n- [ ] «заражения»→«заражение», «еще»→«ещё», регистр не важен (unit-тест)"
+    },
+    {
+      "title": "engine: инвертированный индекс + BM25",
+      "labels": [
+        "engine",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "BM25, слова заголовка ×2.\n\n**Критерии приёмки:**\n- [ ] Поиск релевантный, есть `took_us`"
+    },
+    {
+      "title": "engine: похожие статьи (tf-idf cosine)",
+      "labels": [
+        "engine",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "Косинус tf-idf, заголовок ×2.\n\n**Критерии приёмки:**\n- [ ] `/v1/similar/{id}` возвращает до N ближайших"
+    },
+    {
+      "title": "engine: истории, heat, тренды",
+      "labels": [
+        "engine",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "Одна история = разные источники + 48ч + cosine≥0.30 (union-find). heat = (3·др.источники + лайки + закладки + 2·комменты)·0.5^(возраст/24). Тренды — по heat, одна запись на историю.\n\n**Критерии приёмки:**\n- [ ] Одна история с несколькими источниками — одна запись в трендах\n- [ ] heat затухает по времени"
+    },
+    {
+      "title": "engine: endpoints (documents/patch/heat/health + методы)",
+      "labels": [
+        "engine",
+        "priority:high"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "PUT/DELETE /v1/documents, PATCH /v1/documents/{id}, GET search/similar/trending, POST /v1/heat, GET /health.\n\n**Критерии приёмки:**\n- [ ] Все эндпоинты отвечают по контракту"
+    },
+    {
+      "title": "engine: unit-тесты",
+      "labels": [
+        "engine",
+        "qa",
+        "priority:medium"
+      ],
+      "milestone": "M2 — Engine",
+      "body": "морфология, BM25, похожие, истории, heat, clear/patch.\n\n**Критерии приёмки:**\n- [ ] `engine_tests` → ALL PASSED"
+    },
+    {
+      "title": "web: каркас React+TS+Vite, шрифты, дизайн-токены",
+      "labels": [
+        "web",
+        "priority:high"
+      ],
+      "milestone": "M3 — Website",
+      "body": "Vite 8, React 19, TS, `@fontsource-variable` (Sofia Sans Extra Condensed, Golos Text), CSS-переменные цветов тем, favicon из 5 полос.\n\n**Критерии приёмки:**\n- [ ] `npm run build` зелёный, шрифты грузятся"
+    },
+    {
+      "title": "web: лента, бэнды, полоса тем",
+      "labels": [
+        "web",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M3 — Website",
+      "body": "Полоса тем (sticky), бэнды по 5 (лид + 4 в две колонки, чередование), блок «В тренде», «Показать ещё», состояния загрузки/пусто/ошибка.\n\n**Критерии приёмки:**\n- [ ] Раскладка совпадает с макетом на 1440 и 390\n- [ ] Без горизонтального скролла и наложений"
+    },
+    {
+      "title": "web: панель статьи, похожие, комментарии",
+      "labels": [
+        "web",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M3 — Website",
+      "body": "Выезжает справа (640px, на телефоне во весь экран), картинка/заголовок/описание/источник/время, «Читать на …» (новая вкладка), лайк, закладка, похожие, комментарии с формой, Esc закрывает.\n\n**Критерии приёмки:**\n- [ ] Фокус возвращается на место при закрытии\n- [ ] URL ?article= отражает открытую статью"
+    },
+    {
+      "title": "web: поиск, закладки, вход/регистрация",
+      "labels": [
+        "web",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M3 — Website",
+      "body": "Один диалог для входа/регистрации; pending-action после входа; `?q=`, `?view=bookmarks`.\n\n**Критерии приёмки:**\n- [ ] Лайк/закладка/комментарий гостя выполняются после входа"
+    },
+    {
+      "title": "web: «Состояние системы», клавиатура, доступность",
+      "labels": [
+        "web",
+        "feature",
+        "priority:medium"
+      ],
+      "milestone": "M3 — Website",
+      "body": "Панель со статусом Go/C++, всё работает с клавиатуры, картинки с `referrerpolicy=\"no-referrer\"` + фолбэк без картинки.\n\n**Критерии приёмки:**\n- [ ] Панель обновляется каждые 5с\n- [ ] Битые картинки → вёрстка без картинки"
+    },
+    {
+      "title": "web: адаптив 1440/390 + скриншоты",
+      "labels": [
+        "web",
+        "qa",
+        "priority:medium"
+      ],
+      "milestone": "M3 — Website",
+      "body": "Проверить/довести раскладку, снять скриншоты в `docs/screens`.\n\n**Критерии приёмки:**\n- [ ] Нет обрезки заголовков/переполнений (аудит Playwright)"
+    },
+    {
+      "title": "mobile: каркас Expo Router, шрифты, навигация (tabs)",
+      "labels": [
+        "mobile",
+        "priority:high"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "Expo SDK 58 / RN 0.88, `expo-router`, вкладки «Лента/Поиск/Закладки/Профиль», `@expo-google-fonts`.\n\n**Критерии приёмки:**\n- [ ] `npx tsc --noEmit` чисто, приложение стартует"
+    },
+    {
+      "title": "mobile: лента (bands, trending, pull-to-refresh, infinite scroll)",
+      "labels": [
+        "mobile",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "Полоса тем, бэнды, «В тренде», pull-to-refresh, догрузка у конца списка.\n\n**Критерии приёмки:**\n- [ ] Список листается, тянется вниз, догружается"
+    },
+    {
+      "title": "mobile: экран статьи (in-app browser, лайк/закладка/комментарий)",
+      "labels": [
+        "mobile",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "Отдельный экран, источник в `expo-web-browser`, действия с pending-action после входа.\n\n**Критерии приёмки:**\n- [ ] Источник открывается во встроенном браузере"
+    },
+    {
+      "title": "mobile: поиск, закладки, профиль (адрес сервера)",
+      "labels": [
+        "mobile",
+        "feature",
+        "priority:high"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "Экран поиска, закладки, профиль с полем «Адрес сервера» и «Проверить» (порт :8080 подставляется автоматически).\n\n**Критерии приёмки:**\n- [ ] Ввод голого IP → проверка идёт на :8080"
+    },
+    {
+      "title": "mobile: secure-store/localStorage + хелперы плюрализации/времени",
+      "labels": [
+        "mobile",
+        "priority:medium"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "Токен в `expo-secure-store` (localStorage на web); ручные хелперы русских плюралей и относительного времени (Hermes-safe).\n\n**Критерии приёмки:**\n- [ ] «1 источник/2 источника/5 источников», «5 мин/3 ч/2 дн»"
+    },
+    {
+      "title": "mobile: конфиг сборки (cleartext, targetSdk 36, compileSdk 37, eas.json)",
+      "labels": [
+        "mobile",
+        "infra",
+        "priority:high"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "`expo-build-properties`: `usesCleartextTraffic=true`, `targetSdkVersion=36`, `compileSdkVersion=37`, `minSdk=24`; `eas.json` profile preview (apk, internal, `EXPO_PUBLIC_API_URL`).\n\n**Критерии приёмки:**\n- [ ] `expo prebuild` даёт targetSdk 36, без ACCESS_LOCAL_NETWORK"
+    },
+    {
+      "title": "mobile: сборка release APK (EAS)",
+      "labels": [
+        "mobile",
+        "infra",
+        "priority:high"
+      ],
+      "milestone": "M4 — Mobile",
+      "body": "`npx eas-cli@latest build -p android --profile preview`, положить в `release/polosa.apk`.\n\n**Критерии приёмки:**\n- [ ] APK собран и устанавливается"
+    },
+    {
+      "title": "infra: Dockerfiles (api/engine/web), nginx, docker-compose",
+      "labels": [
+        "infra",
+        "priority:high"
+      ],
+      "milestone": "M5 — Infra & QA",
+      "body": "Multi-stage сборки; nginx проксирует /api → api; том `polosa-data` для SQLite; движок публикуется только на 127.0.0.1:8090.\n\n**Критерии приёмки:**\n- [ ] `docker compose up --build` поднимает 3 сервиса, api healthy"
+    },
+    {
+      "title": "infra: scripts/start.ps1 и scripts/smoke.ps1",
+      "labels": [
+        "infra",
+        "priority:high"
+      ],
+      "milestone": "M5 — Infra & QA",
+      "body": "start — поднять, дождаться готовности, напечатать адреса (сайт, адрес для телефона), проверка занятости портов. smoke — оба сервиса, каждый запрос с реальным ответом (201/409/422/401/404...). UTF-8 с BOM.\n\n**Критерии приёмки:**\n- [ ] Скрипты работают в Windows PowerShell 5.1, кириллица не ломается"
+    },
+    {
+      "title": "qa: Playwright — сайт (1440 и 390)",
+      "labels": [
+        "qa",
+        "priority:high"
+      ],
+      "milestone": "M5 — Infra & QA",
+      "body": "лента, тема, поиск, статья, регистрация, лайк, закладка, комментарий; аудит по переполнениям/наложениям.\n\n**Критерии приёмки:**\n- [ ] Все сценарии зелёные, скриншоты сохранены"
+    },
+    {
+      "title": "qa: Playwright — приложение (web, 390) и общий аккаунт",
+      "labels": [
+        "qa",
+        "priority:high"
+      ],
+      "milestone": "M5 — Infra & QA",
+      "body": "лента/поиск/статья/вход/лайк/закладка; закладка с сайта видна в приложении и удаление синхронно.\n\n**Критерии приёмки:**\n- [ ] Оба направления синхронизации закладок подтверждены"
+    },
+    {
+      "title": "qa: проверка engine down/up и демо-режима",
+      "labels": [
+        "qa",
+        "priority:medium"
+      ],
+      "milestone": "M5 — Infra & QA",
+      "body": "остановить движок → лента heat=0, поиск 503+сообщение; запустить → восстановление <30с. Пустая БД + недоступные фиды → 30 демо + баннер.\n\n**Критерии приёмки:**\n- [ ] Оба сценария воспроизводятся"
+    },
+    {
+      "title": "docs: README.md (RU)",
+      "labels": [
+        "docs",
+        "priority:high"
+      ],
+      "milestone": "M6 — Docs",
+      "body": "что установить, как запустить, установка APK, адрес сервера и траблшутинг, 5-минутный сценарий показа, структура, технологии, галерея скриншотов.\n\n**Критерии приёмки:**\n- [ ] Разделы полные, команды проверены"
+    },
+    {
+      "title": "docs: report.md + схема и скриншоты",
+      "labels": [
+        "docs",
+        "priority:medium"
+      ],
+      "milestone": "M6 — Docs",
+      "body": "отчёт по 7 требованиям, диаграмма архитектуры (PNG), таблицы эндпоинтов и ошибок, примеры запросов/ответов, результаты тестов.\n\n**Критерии приёмки:**\n- [ ] Все 7 разделов на месте"
+    },
+    {
+      "title": "docs: отчёт по учебной практике (docx/PDF)",
+      "labels": [
+        "docs",
+        "priority:medium"
+      ],
+      "milestone": "M6 — Docs",
+      "body": "заполненный по шаблону колледжа отчёт: цель/задачи, описание деятельности, результаты по задачам, самоанализ, дневник (14–25.12.2026), приложение со скриншотами; оценки/подписи пустые.\n\n**Критерии приёмки:**\n- [ ] Документ открывается, разделы и таблицы корректны"
+    }
+  ]
+}

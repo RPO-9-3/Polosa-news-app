@@ -197,6 +197,33 @@ Stop-Process -Id <PID> -Force
 Затем заново: `docker compose up -d --force-recreate web`. `scripts\start.ps1` теперь сам
 предупреждает, если порт занят посторонним процессом.
 
+
+---
+
+## Создание задач в Git (GitHub Issues)
+
+Готовый список из 41 задачи лежит в `docs/git-tasks.md`. Скрипт `scripts/create-issues.ps1`
+автоматически создаёт метки, майлстоуны и issues через GitHub CLI.
+
+Разово авторизуйтесь в GitHub CLI:
+```powershell
+gh auth login
+```
+
+Проверить (ничего не создаёт):
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\create-issues.ps1 -DryRun
+```
+
+Создать всё:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\create-issues.ps1
+```
+
+Скрипт безопасно перезапускается: уже существующие метки/майлстоуны/issues не дублируются
+(совпадение по точному названию). Репозиторий определяется из git remote; можно задать вручную:
+`-Repo owner/name`.
+
 ---
 
 ## Проверки
